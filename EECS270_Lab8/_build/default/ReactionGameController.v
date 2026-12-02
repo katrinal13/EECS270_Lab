@@ -18,43 +18,50 @@ module ReactionGameController(
 );
 
     // Defining Controller States
-    localparam Ready = 3'd0;
-    localparam StartGame = 3'd1;
-    localparam StartLightOn = 3'd2;
-    localparam PlayersPressed = 3'd3;
-    localparam ShowResults = 3'd4;
+    localparam GAME_READY =    3'd0;
+    localparam PLAY_GAME =     3'd1;
+    localparam PLAYING_GAME =  3'd2;
+    localparam RESULTS_READY = 3'd3;
+    localparam SHOW_RESULTS =  3'd4;
 
     // Declaring Current & Next State of Controller
     reg [2:0] Q, Q_Next;
 
-    // TODO: Initialize Q to be at READY Stage
-    initial Q = Ready;
+    // Initialize Q to be at GAME_READY
+    initial Q = GAME_READY;
 
-    // TODO: Next-State Logic (case statement)
+    // Controller Next-State Logic
     always @* begin
         case(Q)
-            Ready:
-                if (user_start) Q_next <= StartGame;
-            StartGame:
-                Q_next <= StartLightOn;
-            StartLightOn:
-                if (datapath_p1Pressed && datapath_p2Pressed) Q_next <= PlayersPressed;
-            PlayersPressed:
-                if (user_showResults) Q_next <= ShowResults;
-            ShowResults: 
-                if (user_reset) Q_next <= Ready;
+            GAME_READY:  
+                Q_Next = (user_start) ? PLAY_GAME : GAME_READY;
+
+            PLAY_GAME:
+                Q_Next = PLAYING_GAME;
+
+            PLAYING_GAME:
+                Q_Next = (datapath_p1Pressed && datapath_p2Pressed) ? RESULTS_READY : PLAYING_GAME;
+
+            RESULTS_READY:
+                Q_Next = (user_showResults) ? SHOW_RESULTS : RESULTS_READY;
+
+            SHOW_RESULTS:
+                Q_Next = SHOW_RESULTS;
+
+            default: 
+                Q_Next = GAME_READY;
         endcase
     end
 
-    // TODO: Controller State Update
+    // Controller State Update
     always @(posedge clk) begin
-        Q <= Q_next
+        Q <= (user_reset) ? GAME_READY : Q_Next;
     end
 
-    // TODO: Controller Output Logic
-    assign ctrl_start_game = (Q == StartGame);
-    assign ctrl_show_results = (Q == ShowResults);
-    assign ctrl_game_ready = (Q == StartLightOn);
+    // Controller Output Logic
+    assign ctrl_start_game   = (Q == PLAY_GAME);
+    assign ctrl_show_results = (Q == SHOW_RESULTS);
+    assign ctrl_game_ready = (Q == GAME_READY);
     
 endmodule
 

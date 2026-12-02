@@ -17,19 +17,34 @@ module GameResultsDatapath(
     output [6:0] P2_3, P2_2, P2_1, P2_0      // HEX display for player 2 {thousands, hundreds, tens, ones} ms
 );
 
-    // TODO: Output logic for presenting winner
+    // ~1-second threshold (Using a 2.930 kHz Clock)
+    // Need to determine how many clock cycles needed for 1 full second
+    //localparam integer MAX_COUNT = 2930;
+
+
+    // Output logic for presenting winner
     // Must account for logic when users pressed too early
     // Will need assign states for p1_winner, p2_winner, and no_winner
     // If tie or both users pressed too early, there is no winner
     wire [1:0] winner;
 
     // Winner determination logic with false-start detection
-    assign winner = (datapath_p1_reactTime == datapath_p2_reactTime) ? 2'b00 : (datapath_p1_reactTime < datapath_p2_reactTime) ? 2'b01 : 2'b10;
+    assign winner =
+        // If both pressed before LED => no winner
+        (datapath_p1_reactTime < datapath_random_delay && datapath_p2_reactTime < datapath_random_delay) ? 2'b00 :
+        // If P1 false-starts, P2 wins
+        (datapath_p1_reactTime < datapath_random_delay) ? 2'b10 :
+        // If P2 false-starts, P1 wins
+        (datapath_p2_reactTime < datapath_random_delay) ? 2'b01 :
+        // If both valid, compare reaction speeds
+        (datapath_p1_reactTime < datapath_p2_reactTime) ? 2'b01 :
+        (datapath_p2_reactTime < datapath_p1_reactTime) ? 2'b10 :
+        2'b00;
 
     // Winner: one-hot
-    assign p1_winner = (winner == 2'b01) // P1 wins
-    assign p2_winner = (winner == 2'b10) // P2 wins
-    assign no_winner = (winner == 2'b00) // Tie/no winner
+    assign p1_winner = (ctrl_show_results && winner == 2'b01); // P1 wins
+    assign p2_winner = (ctrl_show_results && winner == 2'b10); // P2 wins
+    assign no_winner = (ctrl_show_results && winner == 2'b00); // Tie/no winner
 
     // Handles HEX display for Player 1 Timing in ms
     // Will show full reaction time in ms AFTER LED appears
@@ -50,8 +65,8 @@ module GameResultsDatapath(
     displayProperTime dpt2(
         .displayTime(ctrl_show_results),
         .playerPressed(datapath_p2Pressed), 
-        .reactionTime(datapath_p2_reactTime), 
-        .datapath_random_delay(datapath_random_delay),
+        .reactionTime(datapath_p2_reactTime),
+        .datapath_random_delay(datapath_random_delay), 
         .PlayerDisp_3(P2_3), 
         .PlayerDisp_2(P2_2), 
         .PlayerDisp_1(P2_1), 
@@ -65,10 +80,14 @@ module displayProperTime(
     input playerPressed,        // Informing that player has reacted
     input [15:0] reactionTime,  // Providing reaction time of player if player has reacted
     input [15:0] datapath_random_delay,
+
     // The HEX displays associated with given player
     output reg [6:0] PlayerDisp_3, PlayerDisp_2, PlayerDisp_1, PlayerDisp_0
 );
 
+    // ~1-second threshold (Using a 2.930 kHz Clock)
+    // Need to determine how many clock cycles needed for 1 full second
+    //localparam integer MAX_COUNT = 2930;
 
     // Watch video to view HEX outputs
     localparam [6:0] BLANK = 7'b1111111;     // Should show BLANK while user has not reacted
@@ -77,21 +96,21 @@ module displayProperTime(
 
     // Converts reaction time from 2.930 kHz clock cycles -> milliseconds
     // Counts total cycles
-    // Each cycle is ~0.34133 ms
+    // Each cycle is ~0.3413 ms
     // DONE FOR YOU!
     wire [31:0] player_ms;
     assign player_ms = ((reactionTime * 32'd3413) / 32'd10000);
 
-    // TODO: Use division (/) and modulo (%) to obtain the decimal digits of player_ms
+    // Use division (/) and modulo (%) to obtain the decimal digits of player_ms
     // Want to see time (in ms) AFTER the 1-second timer has finished (should involve a simple subtraction to one of the wires)
     wire [3:0] ms_thousands, ms_hundreds, ms_tens, ms_ones;
     wire [31:0] elapsed_ms;
 
     assign elapsed_ms = (player_ms >= 1000) ? player_ms - 1000 : 0;
     assign ms_thousands = (elapsed_ms / 1000) % 10 - 1;
-    assign ms_hundreds = (elapsed_ms - (ms_thousands * 1000)) / 100;
-    assign ms_tens = (elapsed_ms - (ms_thousands * 1000) - (ms_hundreds * 100)) / 10;
-    assign ms_ones = (elapsed_ms - (ms_thousands * 1000) - (ms_hundreds * 100) - (ms_tens * 10));
+    assign ms_hundreds =  (elapsed_ms / 100) % 10;
+    assign ms_tens =      (elapsed_ms / 10) % 10;
+    assign ms_ones =      (elapsed_ms / 1) % 10;
 
     // Instantiate 4 instances of B4to7Seg to convert the digits -> display
     wire [6:0] thousands_display, hundreds_display, tens_display, ones_display;
@@ -111,23 +130,23 @@ module displayProperTime(
             PlayerDisp_0 = BLANK ^ {7{playerPressed}};
         end 
         
-        // TODO: If results HAVE been requested to be shown, but user pressed TOO EARLY
+        // If results HAVE been requested to be shown, but user pressed TOO EARLY
         else if (reactionTime < datapath_random_delay) begin
-            PlayerDisp_3 = ;
-            PlayerDisp_2 = ;
-            PlayerDisp_1 = ;
-            PlayerDisp_0 = ;
+            PlayerDisp_3 = INVALID;
+            PlayerDisp_2 = INVALID;
+            PlayerDisp_1 = INVALID;
+            PlayerDisp_0 = INVALID;
         end 
 
-        // TODO: Reaction time exceeds the 4-digit display limit
+        // Reaction time exceeds the 4-digit display limit
         else if (elapsed_ms> 9999) begin
-            PlayerDisp_3 = ;
-            PlayerDisp_2 = ;
-            PlayerDisp_1 = ;
-            PlayerDisp_0 = ;
+            PlayerDisp_3 = DASH;
+            PlayerDisp_2 = DASH;
+            PlayerDisp_1 = DASH;
+            PlayerDisp_0 = DASH;
         end
         
-        // TODO: If results HAVE been requested to be shown & user pressed at valid time
+        // If results HAVE been requested to be shown & user pressed at valid time
         else begin
             PlayerDisp_3 = thousands_display;
             PlayerDisp_2 = hundreds_display;

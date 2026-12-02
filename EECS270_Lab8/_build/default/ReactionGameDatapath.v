@@ -38,28 +38,27 @@ module ReactionGameDatapath(
     initial datapath_p1_reactTime = 16'd0;
     initial datapath_p2_reactTime = 16'd0;
 
-    //TODO: Procedural block for activating the game (game_active)
+    // Procedural block for activating the game (game_active)
     // Once game is active, won't be deactivated until reset received.
     always @(posedge clk) begin
-        begin
-            if (ctrl_start_game) 
-                game_active <= 1;
-            else if (user_reset)
-                game_active <= 0;
+        if (user_reset) begin
+            game_active <= 0;
+        end else if (ctrl_start_game) begin
+            game_active <= 1;
         end
     end
 
-    // TODO: Procedural block for counter
+    // Procedural block for counter
     // Should reset counter on reset.
     // Otherwise, increment the counter when you are suppose to.
     always @(posedge clk) begin
-        if (user_reset)
+        if (user_reset) begin
             counter <= 16'd0;
-        else if (~user_reset && game_active)
-            counter <= counter + 1;
+        end else if (game_active) begin
+            counter <= counter + 16'd1;
+        end
     end
 
-    //////////// THIS SECTION HAS BEEN IMPLEMENTED ///////////////////////
     // Procedural blocks for random start generator
     always @(posedge clk) begin
         random_counter <= random_counter + 1;
@@ -67,7 +66,7 @@ module ReactionGameDatapath(
 
     always @(posedge clk) begin
         if (user_reset) begin
-            random_delay <= 2930;
+            random_delay <= 3052;
         end
         else if (ctrl_start_game && !game_active) begin
             case (random_counter[1:0])
@@ -78,28 +77,35 @@ module ReactionGameDatapath(
             endcase
         end
     end
-    //////////// END OF IMPLEMENTED SECTION ///////////////////////
 
-
-    // TODO: Procedural block for latching Player 1's earliest reaction.
+    // Procedural block for latching Player 1's earliest reaction.
     // Handle both datapath_p1Pressed and datapath_p1_reactTime here.
     // Make sure you are clocking user's time only when you're suppose to.
     always @(posedge clk) begin
-        if (datapath_p1Pressed)
-            datapath_p1_reactTime =  counter;
+        if (user_reset) begin
+            datapath_p1Pressed   <= 0;
+            datapath_p1_reactTime <= 16'd0;
+        end else if (game_active && player_1 && !datapath_p1Pressed) begin
+            datapath_p1Pressed   <= 1;
+            datapath_p1_reactTime <= counter;
+        end
     end
 
-    // TODO: Procedural block for latching Player 2's earliest reaction.
+    // Procedural block for latching Player 2's earliest reaction.
     // Handle both datapath_p1Pressed and datapath_p1_reactTime here.
     // Make sure you are clocking user's time only when you're suppose to.
     always @(posedge clk) begin
-        if(datapath_p2Pressed)
-            datapath_p2_reactTime = counter;
-        
+        if (user_reset) begin
+            datapath_p2Pressed   <= 0;
+            datapath_p2_reactTime <= 16'd0;
+        end else if (game_active && player_2 && !datapath_p2Pressed) begin
+            datapath_p2Pressed   <= 1;
+            datapath_p2_reactTime <= counter;
+        end
     end
 
-    // TODO: Output assignments
-    assign datapath_oneSecondPassed = counter;
+    // Output assignments
+    assign datapath_oneSecondPassed = (counter >= random_delay);
     assign datapath_random_delay = random_delay;
 
 endmodule
