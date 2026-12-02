@@ -19,15 +19,15 @@ module QuickMatchDatapath(
 );
 
     // TODO: Parameterized starting time (Can be between 2-9)
-    localparam [3:0] START_TIME = ;
+    localparam [3:0] START_TIME = 4'd9;
 
     // TODO: Initialize current score and round time left to 0
-    initial datapath_currentScore = ;
-    initial datapath_roundTimeLeft = ;
+    initial datapath_currentScore = 7'b0000000;
+    initial datapath_roundTimeLeft = 7'b0000000;
 
     // TODO: Compare the user's match attempt with the current pseudorandom output combination
     // HINT: For a nice equation, look at reduction operators in Verilog
-    assign datapath_isMatch = ;
+    assign datapath_isMatch = (user_match_attempt == currentCombo);
 
     // TODO: Procedural block to handle datapath_roundTimeLeft
     // On reset, should be set to 0. 
@@ -35,7 +35,12 @@ module QuickMatchDatapath(
     // Should continue to decrement time until time reaches 0
     // ctrl_playRound will only be high for 1 cycle to start the round
     always @(posedge clk) begin
-
+        if (user_reset)
+            datapath_roundTimeLeft <= 7'd0;
+        else if (ctrl_playRound)
+            datapath_roundTimeLeft <= START_TIME;
+        else if (datapath_roundTimeLeft != 7'd0)
+            datapath_roundTimeLeft <= datapath_roundTimeLeft - 7'd1;
     end
 
     // TODO: Procedural block to handle datapath_currentScore
@@ -43,7 +48,11 @@ module QuickMatchDatapath(
     // Increment the score if, at the clock edge where time left == 1, the user's input matches.
     // (This corresponds to the moment the timer will transition from 1 → 0.)
     always @(posedge clk) begin
-
+        if (user_reset)
+            datapath_currentScore <= 7'd0;
+        else if (datapath_roundTimeLeft == 7'd1)
+            if (datapath_isMatch) 
+                datapath_currentScore <= datapath_currentScore + 7'd1;
     end
 
 endmodule

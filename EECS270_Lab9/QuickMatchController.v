@@ -19,32 +19,66 @@ module QuickMatchController(
 
     // TODO: Defining Controller States
 
+    localparam Init = 3'b00; // Waiting for game to start
+    localparam GameStart = 3'b001; // Game started randomization process
+    localparam PlayRound = 3'b010; // Begin round start, one randomization cycle
+    localparam RoundInProgress = 3'b011; // Round in progress
+    localparam MatchOccurred = 3'b100; // Did a match occur or no
+    localparam GameEnd = 3'b101; // Game end
 
     // Declaring Current & Next State of Controller
     reg [2:0] Q, Q_Next;
 
     // TODO: Initialize Q to be at GAME_READY
-    initial Q = ;
+    initial Q = Init;
 
     // TODO: Controller Next-State Logic
     always @* begin
+        Q_Next = Q;
         case (Q)
-            
-
-
+            Init:
+                if (user_randomizeSeed) begin
+                    Q_Next <= GameStart;
+                end else begin
+                    Q_Next <= Init;
+                end
+            GameStart:
+                if (user_randomizeSeed) begin
+                    Q_Next <= GameStart;
+                end else begin
+                    Q_Next <= PlayRound;
+                end
+            PlayRound:
+                Q_Next <= RoundInProgress;
+            RoundInProgress:
+                if (datapath_roundFinishing) 
+                    Q_Next <= MatchOccurred;
+                else
+                    Q_Next <= RoundInProgress;
+            MatchOccurred:
+                if (datapath_isMatch)
+                    Q_Next <= PlayRound;
+                else
+                    Q_Next <= GameEnd;
+            GameEnd:
+                Q_Next <= GameEnd;
         endcase
+        
+        if (user_reset) begin
+            Q_Next <= Init;
+        end
     end
 
     // TODO: Controller State Update
     always @(posedge clk) begin
-
+        Q <= Q_Next;
     end
 
 
     // TODO: Controller Output Logic
-    assign ctrl_gameReady = ;
-    assign ctrl_randomize = ;
-    assign ctrl_playRound = ;
-    assign ctrl_gameEnd   = ;
+    assign ctrl_gameReady = (Q == GameStart);
+    assign ctrl_randomize = (Q == GameStart) || (Q == PlayRound);
+    assign ctrl_playRound = (Q == PlayRound);
+    assign ctrl_gameEnd   = (Q == GameEnd);
 
 endmodule

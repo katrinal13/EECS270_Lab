@@ -10,13 +10,13 @@ module PseudorandomGenerator(
 );
 
     // TODO: Using a 7-bit Starting Seed of 0b1010101
-    localparam [6:0] startingSeed = ;
+    localparam [6:0] startingSeed = 7'b1010101;
 
     // TODO: Have currentCombo initialized to the starting seed
-    initial currentCombo = ;
+    initial currentCombo = startingSeed;
 
     // TODO: XORing at the tap locations [6, 0]
-    wire serialInBit = ;
+    wire serialInBit = currentCombo[6] ^ currentCombo[5];
 
     // TODO: On user_reset, currentCombo should be set to the starting seed
     // The LFSR should only shift when ctrl_randomize is high for the cycle
@@ -25,7 +25,10 @@ module PseudorandomGenerator(
     //       Our LFSR has the bits organized from [6 : 0].
     //       We will be performing left shifts (inserting new bits at the 0th index)
     always @(posedge clk) begin
-       
+        if (user_reset)
+            currentCombo <= startingSeed;
+        else if (ctrl_randomize)
+            currentCombo <= {currentCombo[5:0], serialInBit};
     end
 
 endmodule
